@@ -54,7 +54,7 @@ final class AppLaunch {
         guard let host=motion.window.contentView,let fg=motion.stage.layer,
               let bg=motion.backdrop.layer else {completion();return}
         grid.folderMotion.cancel()
-        grid.layer?.removeAnimation(forKey:"turn")
+        grid.pager?.stop()
         window=motion.window;window?.launching=true
         stage=fg;background=bg
         running=true;serial &+= 1

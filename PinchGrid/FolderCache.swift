@@ -169,7 +169,7 @@ final class FolderCache {
     private func advance(_ grid:Grid){
         while let key=pending.first,isReady(key) {pending.removeFirst();drawing=nil}
         guard let key=pending.first,let ticket=job else {job=nil;drawing=nil;return}
-        if grid.dragging || grid.modal {
+        if grid.dragging || grid.modal || grid.pager?.inFlight == true {
             DispatchQueue.main.asyncAfter(deadline:.now()+0.08,execute:ticket);return
         }
         if drawing==nil {drawing=FolderDrawing(key,grid:grid)}

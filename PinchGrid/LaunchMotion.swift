@@ -37,7 +37,6 @@ final class LaunchMotion {
         device=id;opening=frame.opening
         reduced=NSWorkspace.shared.accessibilityDisplayShouldReduceMotion
         window.ignoresMouseEvents=true
-        window.contentView?.layoutSubtreeIfNeeded()
         update(frame)
         let timer=Timer(timeInterval:0.5,repeats:true) { [weak self] _ in
             if let self=self,self.device != nil,CACurrentMediaTime()-self.lastFrame>4 {timeout()}
@@ -120,6 +119,7 @@ extension Session {
         case .began:
             guard !grid.modal,!grid.dragging,!showingMenu,!motion.busy,
                   frame.opening != win.isVisible else {return}
+            grid.pager?.stop()
             if frame.opening {prepareWindow()}
             motion.begin(device,frame) { [weak self] in self?.cancelMotion() }
             // Do not steal focus from the current app during a preview that might be cancelled.

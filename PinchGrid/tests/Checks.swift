@@ -83,6 +83,8 @@ func runChecks(_ screen:NSScreen) {
     require(simulate(0.09,0.12)==1 && simulate(0.2,0.18)==0,"single pinch")
     require(simulate(0,0.21,0,0)==0 && simulate(0.07,0.24)==0 && simulate(0.19,0.33)==(-1),"spread")
     require(simulate(0.2,0.8,0,3)==0 && simulate(0.03,0.92,0,3)==0,"ignore three fingers")
+    checkPaging(require)
+    checkPageLayers(lib,require)
     checkTrackpadChanges(require)
     session.setup(screen);let g=session.grid!
     checkContact(session,require)

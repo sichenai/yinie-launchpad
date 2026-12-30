@@ -2,6 +2,8 @@
 
 在 Mac 上，四指或五指一捏就能找到应用。图标跟着手指出现，捏到一半改了主意，张回去就能取消。也可以用 **⌃ Control + ⌥ Option + 空格** 或菜单栏九宫格打开。
 
+用双指左右滑动翻页，松手前可以滑回来。用鼠标时可以滚动，或按住空白处左右拖动。
+
 拖动图标建文件夹，输入应用名、拼音或首字母搜索。退出再开，排列还在。外接触控板重新接入时会尝试自动连接。体验版第一次打开就能选「开启捏合」或「稍后」。
 
 ## 把这段话发给你的 Agent
@@ -61,7 +63,8 @@ bash install.sh --open
 | 打开应用时的图标放大和背景淡出 | [AppLaunch.swift](PinchGrid/AppLaunch.swift) |
 | 文件夹展开与收起、图标预加载 | [FolderMotion.swift](PinchGrid/FolderMotion.swift) · [FolderCache.swift](PinchGrid/FolderCache.swift) |
 | 应用目录变化和移除后的同步 | [ApplicationChanges.swift](PinchGrid/ApplicationChanges.swift) · [Model.swift](PinchGrid/Model.swift) |
-| 图标、翻页、搜索框、拖放和打开应用 | [Grid.swift](PinchGrid/Grid.swift) |
+| 图标、搜索框、拖放和打开应用 | [Grid.swift](PinchGrid/Grid.swift) |
+| 跟手翻页、松手回弹、相邻页和图标缓存 | [PageSwipe.swift](PinchGrid/PageSwipe.swift) · [PageSpring.swift](PinchGrid/PageSpring.swift) · [PageCanvas.swift](PinchGrid/PageCanvas.swift) · [TileBitmaps.swift](PinchGrid/TileBitmaps.swift) |
 | 应用扫描、搜索匹配、分组、布局保存 | [Model.swift](PinchGrid/Model.swift) |
 | 体验版首次开启、重试与稍后设置 | [GestureGuide.swift](PinchGrid/GestureGuide.swift) · [Grid.swift](PinchGrid/Grid.swift) |
 | 四指和五指识别、跟手动画和松手收尾 | [Pinch.swift](PinchGrid/Pinch.swift) · [LaunchMotion.swift](PinchGrid/LaunchMotion.swift) |

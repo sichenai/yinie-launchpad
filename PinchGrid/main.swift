@@ -77,6 +77,7 @@ final class Session:NSObject,NSApplicationDelegate,NSWindowDelegate {
         #if PREVIEW
         offerPinchIfNeeded(hadLayout:hadLayout)
         #endif
+        grid.enablePaging()
         show()
         #if PERSONAL
         if existing==nil {grid.notice(Edition.firstRun)}
@@ -166,7 +167,7 @@ final class Session:NSObject,NSApplicationDelegate,NSWindowDelegate {
     }
     func hide(){
         appLaunch.cancel()
-        grid.folderMotion.cancel();grid.cancelDrag();win.orderOut(nil);motion.reset()
+        grid.pager?.stop();grid.folderMotion.cancel();grid.cancelDrag();win.orderOut(nil);motion.reset()
         if NSApp.isActive {
             if let last=priorApp,!last.isTerminated { NSApp.yieldActivation(to:last);_=last.activate(options:[]) }
             else {NSApp.deactivate()}
@@ -176,7 +177,7 @@ final class Session:NSObject,NSApplicationDelegate,NSWindowDelegate {
     func windowDidResignKey(_ notification:Notification) {
         DispatchQueue.main.async { [weak self] in
             guard let self=self,self.win.isVisible,!self.win.isKeyWindow,!self.showingMenu,!self.grid.modal,!self.motion.busy,!self.appLaunch.running else {return}
-            self.grid.cancelDrag()
+            self.grid.pager?.stop();self.grid.cancelDrag()
             self.win.orderOut(nil)
         }
     }

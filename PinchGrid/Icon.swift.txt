@@ -1,0 +1,39 @@
+import AppKit
+for s in [16,32,128,256,512] {
+    for scale in [1,2] {
+        let n=s*scale
+        let rep=NSBitmapImageRep(bitmapDataPlanes:nil,pixelsWide:n,pixelsHigh:n,bitsPerSample:8,samplesPerPixel:4,hasAlpha:true,isPlanar:false,colorSpaceName:.deviceRGB,bytesPerRow:0,bitsPerPixel:0)!
+        let context=NSGraphicsContext(bitmapImageRep:rep)!
+        NSGraphicsContext.current=context
+        let c=context.cgContext;c.scaleBy(x:CGFloat(n)/1024,y:CGFloat(n)/1024)
+        let rect=NSRect(x:90,y:90,width:844,height:844)
+        let path=NSBezierPath(roundedRect:rect,xRadius:191,yRadius:191)
+        c.saveGState();c.setShadow(offset:CGSize(width:0,height:-20),blur:33,color:NSColor.black.withAlphaComponent(0.31).cgColor)
+        NSColor.systemBlue.setFill();path.fill();c.restoreGState()
+        let grad=NSGradient(colors:[NSColor(srgbRed:0.12,green:0.87,blue:0.82,alpha:1),NSColor(srgbRed:0.04,green:0.50,blue:0.89,alpha:1),NSColor(srgbRed:0.19,green:0.21,blue:0.72,alpha:1)])!
+        grad.draw(in:path,angle:-63)
+        NSColor.white.withAlphaComponent(0.35).setStroke();path.lineWidth=6;path.stroke()
+        for i in 0...2 { for j in 0...2 {
+            let x=CGFloat(229+i*206), y=CGFloat(229+j*206)
+            NSColor.white.withAlphaComponent(i==2 && j==2 ? 1 : 0.93).setFill()
+            c.saveGState();c.translateBy(x:x+77,y:y+77)
+            if i==2 && j==2 {c.translateBy(x:20,y:20);c.rotate(by:-0.22)}
+            c.setShadow(offset:CGSize(width:0,height:-6),blur:12,color:NSColor.black.withAlphaComponent(0.15).cgColor)
+            NSBezierPath(roundedRect:NSRect(x:-77,y:-77,width:154,height:154),xRadius:39,yRadius:39).fill();c.restoreGState()
+        }}
+        NSGraphicsContext.current=nil
+        let suffix=scale==1 ? "":"@2x"
+        try rep.representation(using:.png,properties:[:])!.write(to:URL(fileURLWithPath:"PinchGrid.iconset/icon_\(s)x\(s)\(suffix).png"))
+    }
+}
+func chunk(_ name:String,_ content:Data)->Data {
+    var data=Data(name.utf8)
+    var length=UInt32(content.count+8).bigEndian
+    withUnsafeBytes(of:&length) {data.append(contentsOf:$0)}
+    data.append(content);return data
+}
+var chunks=Data()
+for (size,key) in [("16x16","icp4"),("16x16@2x","ic11"),("32x32","icp5"),("32x32@2x","ic12"),("128x128","ic07"),("128x128@2x","ic13"),("256x256","ic08"),("256x256@2x","ic14"),("512x512","ic09"),("512x512@2x","ic10")] {
+    chunks.append(chunk(key,try Data(contentsOf:URL(fileURLWithPath:"PinchGrid.iconset/icon_"+size+".png"))))
+}
+try chunk("icns",chunks).write(to:URL(fileURLWithPath:"PinchGrid.icns"))

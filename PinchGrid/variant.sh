@@ -12,7 +12,7 @@ select_variant() {
             variant_flag=PREVIEW
             bundle_id=cc.sichenai.qingqi.preview
             app_name=一捏启动台
-            output_dir=Qingqi-Preview
+            output_dir=Yinie-Preview
             ;;
         *)
             echo '请明确指定 personal 或 preview。' >&2

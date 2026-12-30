@@ -39,7 +39,7 @@ func checkEdition(_ require:(Bool,String)->Void) {
         require(seed==nil && reads==0,"preview ignores even valid adjacent backups")
         #endif
         require(Edition.initialLayout(saved,beside:app,legacy:legacy)==saved && reads==0,"saved layout always takes priority")
-        require(Edition.isLauncher("local.pinchgrid.mac") && Edition.isLauncher("cc.sichenai.qingqi.preview"),
+        require(Edition.isLauncher(Edition.personalID) && Edition.isLauncher(Edition.previewID),
                 "both app IDs excluded from launcher inventory")
         let lib=Library(nil)
         let before=lib.layout

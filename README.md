@@ -8,7 +8,7 @@
 
 需要 **Apple 芯片 Mac、macOS 15 或更高版本**，以及能在这台电脑上运行命令的 Agent。首次可能需要你确认安装 Apple 命令行工具。没有 Agent 也可以[手动安装](#自己安装)。
 
-> 请从 https://github.com/sichenai/yinie-launchpad.git 获取 v1.5.0 的源码，按 INSTALL.md 在我的 Mac 上安装并打开「一捏启动台」体验版。先核对仓库、版本和脚本，在本机编译。遇到已有应用、权限或安全提示先停下问我。不要覆盖文件、修改系统设置或上传我的数据。最后告诉我版本、安装位置和是否真的启动了。
+> 请从 https://github.com/sichenai/yinie-launchpad.git 获取 v1.5.1 的源码，按 INSTALL.md 在我的 Mac 上安装并打开「一捏启动台」体验版。先核对仓库、版本和脚本，在本机编译。遇到已有应用、权限或安全提示先停下问我。不要覆盖文件、修改系统设置或上传我的数据。最后告诉我版本、安装位置和是否真的启动了。
 
 上面是给 Agent 的**安装请求**。请先核实来源，别把这段话粘进终端。如果作者另附完整提交号，请一并交给 Agent 核对。只信任你认可的源码及构建脚本。这里没有预编译的安装包。
 
@@ -28,7 +28,7 @@ bash install.sh --open
 1. 先点一个熟悉的图标，比如计算器。再点菜单栏的九宫格回到启动台。
 2. 把一个图标拖到另一个图标中央，点文件夹标题改名。用 ⌘Z 撤销，Esc 收起，⌘Q 退出。
 3. 点搜索框旁的「⋯」开启捏合。手势用到 macOS 非公开接口，系统更新后可能失效。若与系统手势冲突，可先关掉本应用的手势，继续用快捷键。
-4. 旧布局需要在「⋯」主动读取或导入，确认后才生效。系统没有留下旧记录时，可手动整理。详见[体验版说明](Qingqi-Preview/README.md)。
+4. 旧布局需要在「⋯」主动读取或导入，确认后才生效。系统没有留下旧记录时，可手动整理。详见[体验版说明](Yinie-Preview/README.md)。
 
 ## 联系作者
 
@@ -40,15 +40,15 @@ bash install.sh --open
 
 两版共用 [PinchGrid](PinchGrid/) 一套源码和测试。`install.sh` 只安装体验版。个人版需自行明确选择，首次读取布局的行为与卸载功能有差异。
 
-| | [个人版](PinchGrid/README.md) | [体验版](Qingqi-Preview/README.md) |
+| | [个人版](PinchGrid/README.md) | [体验版](Yinie-Preview/README.md) |
 | --- | --- | --- |
 | 构建命令 | `bash build.sh personal` | `bash build.sh preview` |
-| 输出 | `PinchGrid/一捏启动台个人版.app` | `Qingqi-Preview/一捏启动台.app` |
+| 输出 | `PinchGrid/一捏启动台个人版.app` | `Yinie-Preview/一捏启动台.app` |
 | 用途 | 日常使用，支持隐藏和确认卸载 | 默认安装，支持隐藏，卸载功能不编入程序 |
 | 初次打开 | 可自动读取同目录布局备份或旧启动台 | 扫描应用，旧布局和 JSON 需主动选择并确认 |
 | 找回已记录的应用 | 可识别重新挂载的磁盘上的应用 | 额外查找时跳过外接卷 |
-| 本机数据目录 | `~/Library/Application Support/PinchGrid/` | `~/Library/Application Support/QingqiPreview/` |
-| 应用标识 | `local.pinchgrid.mac` | `cc.sichenai.qingqi.preview` |
+
+两个版本各自沿用原来的[应用标识与布局目录](PinchGrid/Edition.swift)。升级同一版本时，已有排列和手势设置会保留。更换版本不会自动复制这些数据。
 
 ## 从这里开始改
 
@@ -68,9 +68,9 @@ bash install.sh --open
 
 ## 构建和验证
 
-在 Apple 芯片 Mac 上安装 Xcode 命令行工具后，从项目根目录执行上表中的命令。两版共用 [Info.plist](PinchGrid/Info.plist) 的版本号和最低系统版本，当前是 1.5.0（10），构建目标 macOS 15.0。脚本编译前选择 `PERSONAL` 或 `PREVIEW`，编译后检查卸载和手动导入是否符合预期，再做本机签名和验证。体验版另外启用强化运行时。
+在 Apple 芯片 Mac 上安装 Xcode 命令行工具后，从项目根目录执行上表中的命令。两版共用 [Info.plist](PinchGrid/Info.plist) 的版本号和最低系统版本，当前是 1.5.1（11），构建目标 macOS 15.0。脚本编译前选择 `PERSONAL` 或 `PREVIEW`，编译后检查卸载和手动导入是否符合预期，再做本机签名和验证。体验版另外启用强化运行时。
 
-两版都拒绝覆盖已有文件。再次构建可给一个新的输出路径，例如 `bash build.sh preview build/第二次试用.app`。构建不会自动启动或安装。原来的 `bash PinchGrid/build.sh` 和 `bash Qingqi-Preview/build.sh` 仍可用。
+两版都拒绝覆盖已有文件。再次构建可给一个新的输出路径，例如 `bash build.sh preview build/第二次试用.app`。构建不会自动启动或安装。也可用 `bash PinchGrid/build.sh` 构建个人版，或用 `bash Yinie-Preview/build.sh` 构建体验版。
 
 ```sh
 # 解锁桌面后依次验证，避免两个窗口争抢焦点
@@ -78,7 +78,7 @@ bash PinchGrid/tests/check.sh personal --motion-window
 bash PinchGrid/tests/check.sh preview --motion-window
 
 # 体验版离屏核验，可另传结果目录，保留两张示例图和启动回执
-bash Qingqi-Preview/verify.sh
+bash Yinie-Preview/verify.sh
 ```
 
 测试使用独立标识、临时布局和专用启动验证器。手势用模拟轨迹。锁屏时可在窗口测试命令末尾加 `--skip-focus`，跳过依赖前台焦点的检查。亲手试用时不要同时运行两个版本，以免快捷键和手势冲突。

@@ -8,6 +8,19 @@ export HOME="$work/测试 用户" CFFIXED_USER_HOME="$work/测试 用户"
 mkdir "$HOME"
 apps="$HOME/Applications"
 target="$apps/一捏启动台.app"
+(
+    cd PinchGrid
+    source ./variant.sh
+    select_variant preview
+    [[ "$output_dir" == Yinie-Preview && "$app_name" == 一捏启动台 ]]
+    for entry in README.md build.sh verify.sh; do
+        [[ -f "../$output_dir/$entry" ]]
+    done
+    write_plist "$work/bundle.plist"
+    [[ $(plutil -extract CFBundleDisplayName raw "$work/bundle.plist") == "$app_name" ]]
+    [[ $(plutil -extract CFBundleExecutable raw "$work/bundle.plist") == "$app_name" ]]
+)
+echo 'PASS preview directory, entry points and installed name agree'
 reject() {
     local expected=$1
     shift

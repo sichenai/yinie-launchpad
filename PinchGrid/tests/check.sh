@@ -54,7 +54,7 @@ swiftc -swift-version 5 -D "$variant_flag" -D CHECKS -module-cache-path "$cache"
     *.swift tests/*.swift -o "$app/Contents/MacOS/$app_name"
 codesign --force -s - "$app"
 (cd "$work" && "$app/Contents/MacOS/$app_name" --check "$@")
-if [[ $variant_flag == PREVIEW && -n "${QINGQI_PREVIEW_EXPORT:-}" ]]; then
-    mkdir "$QINGQI_PREVIEW_EXPORT"
-    cp "$work/grid.png" "$work/result.png" "$work/receipt.txt" "$QINGQI_PREVIEW_EXPORT/"
+if [[ $variant_flag == PREVIEW && -n "${YINIE_PREVIEW_EXPORT:-}" ]]; then
+    mkdir "$YINIE_PREVIEW_EXPORT"
+    cp "$work/grid.png" "$work/result.png" "$work/receipt.txt" "$YINIE_PREVIEW_EXPORT/"
 fi

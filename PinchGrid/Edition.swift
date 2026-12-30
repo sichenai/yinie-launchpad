@@ -8,6 +8,7 @@ import Foundation
 // corresponding bundle identifier, never a user-controlled edition switch.
 enum Edition {
     static let personalID = "local.pinchgrid.mac"
+    // Keep the original preference domain and layout folder across display name changes.
     static let previewID = "cc.sichenai.qingqi.preview"
     static let name = Bundle.main.object(forInfoDictionaryKey:"CFBundleDisplayName") as? String ?? ProcessInfo.processInfo.processName
     static let title = name + " " + (Bundle.main.object(forInfoDictionaryKey:"CFBundleShortVersionString") as? String ?? "")

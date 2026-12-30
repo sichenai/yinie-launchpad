@@ -22,7 +22,7 @@ fi
 if ! xcrun --find swiftc >/dev/null 2>&1; then echo '需要 Apple 的 Xcode 命令行工具。' >&2; exit 1; fi
 
 umask 077
-temp=$(mktemp -d "${TMPDIR:-/tmp}/qingqi-build.XXXXXX")
+temp=$(mktemp -d "${TMPDIR:-/tmp}/yinie-build.XXXXXX")
 trap 'rm -rf -- "$temp"' EXIT
 app="$temp/$app_name.app"
 mkdir -p "$temp/PinchGrid.iconset" "$app/Contents/MacOS" "$app/Contents/Resources"

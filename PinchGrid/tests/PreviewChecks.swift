@@ -7,7 +7,7 @@ func checkPreview(_ require:(Bool,String)->Void) {
     let backup=storeDir.appendingPathComponent("before-import.json")
     require(!fm.fileExists(atPath:storeFile.path) && !fm.fileExists(atPath:backup.path),"clean preview test profile")
     let lib=Library(nil)
-    require(lib.layout.valid() && lib.urls["cc.sichenai.qingqi.preview"]==nil && lib.urls["local.pinchgrid.mac"]==nil,
+    require(lib.layout.valid() && lib.urls[Edition.previewID]==nil && lib.urls[Edition.personalID]==nil,
             "initial scan excludes both launchers")
 
     // Exportable screenshots must never contain a user's wallpaper or third-party apps.

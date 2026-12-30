@@ -2,13 +2,15 @@
 
 在 Mac 上，四指或五指一捏就能找到应用。图标跟着手指出现，捏到一半改了主意，张回去就能取消。也可以用 **⌃ Control + ⌥ Option + 空格** 或菜单栏九宫格打开。
 
+用双指左右滑动翻页，松手前可以停住或滑回来。鼠标可以滚动，也可以按住空白处拖动。首页只有一页时，点「⋯ → 平铺查看全部 App」或在搜索框输入 `*`，就能临时展开各个文件夹里的应用。按 Esc 恢复原分组。
+
 拖动图标建文件夹，输入应用名、拼音或首字母搜索。退出再开，排列还在。外接触控板重新接入时会尝试自动连接。体验版第一次打开就能选「开启捏合」或「稍后」。
 
 ## 把这段话发给你的 Agent
 
 需要 **Apple 芯片 Mac、macOS 15 或更高版本**，以及能在这台电脑上运行命令的 Agent。首次可能需要你确认安装 Apple 命令行工具。没有 Agent 也可以[手动安装](#自己安装)。
 
-> 请从 https://github.com/sichenai/yinie-launchpad.git 获取 v1.5.2 的源码，按 INSTALL.md 在我的 Mac 上安装并打开「一捏启动台」体验版。先核对仓库、版本和脚本，在本机编译。遇到已有应用、权限或安全提示先停下问我。不要覆盖文件、修改系统设置或上传我的数据。最后告诉我版本、安装位置和是否真的启动了。
+> 请从 https://github.com/sichenai/yinie-launchpad.git 获取 v1.6.0 的源码，按 INSTALL.md 在我的 Mac 上安装并打开「一捏启动台」体验版。先核对仓库、版本和脚本，在本机编译。遇到已有应用、权限或安全提示先停下问我。不要覆盖文件、修改系统设置或上传我的数据。最后告诉我版本、安装位置和是否真的启动了。
 
 上面是给 Agent 的**安装请求**。请先核实来源，别把这段话粘进终端。如果作者另附完整提交号，请一并交给 Agent 核对。只信任你认可的源码及构建脚本。这里没有预编译的安装包。
 
@@ -40,6 +42,8 @@ bash install.sh --open
 
 ## 给开发者
 
+感谢 [STFQ](https://github.com/STFQ) 在 [PR #1](https://github.com/sichenai/yinie-launchpad/pull/1) 中贡献双指跟手翻页、相邻页复用和图标预渲染。1.6.0 在此基础上完善了长时间停顿、翻页中回车和拖动图标跨页的处理。
+
 两版共用 [PinchGrid](PinchGrid/) 一套源码和测试。`install.sh` 只安装体验版。个人版需自行明确选择，首次读取布局的行为与卸载功能有差异。
 
 | | [个人版](PinchGrid/README.md) | [体验版](Yinie-Preview/README.md) |
@@ -61,7 +65,8 @@ bash install.sh --open
 | 打开应用时的图标放大和背景淡出 | [AppLaunch.swift](PinchGrid/AppLaunch.swift) |
 | 文件夹展开与收起、图标预加载 | [FolderMotion.swift](PinchGrid/FolderMotion.swift) · [FolderCache.swift](PinchGrid/FolderCache.swift) |
 | 应用目录变化和移除后的同步 | [ApplicationChanges.swift](PinchGrid/ApplicationChanges.swift) · [Model.swift](PinchGrid/Model.swift) |
-| 图标、翻页、搜索框、拖放和打开应用 | [Grid.swift](PinchGrid/Grid.swift) |
+| 图标、搜索框、拖放和打开应用 | [Grid.swift](PinchGrid/Grid.swift) |
+| 跟手翻页、松手回弹、相邻页和图标缓存 | [PageSwipe.swift](PinchGrid/PageSwipe.swift) · [PageSpring.swift](PinchGrid/PageSpring.swift) · [PageCanvas.swift](PinchGrid/PageCanvas.swift) · [TileBitmaps.swift](PinchGrid/TileBitmaps.swift) |
 | 应用扫描、搜索匹配、分组、布局保存 | [Model.swift](PinchGrid/Model.swift) |
 | 体验版首次开启、重试与稍后设置 | [GestureGuide.swift](PinchGrid/GestureGuide.swift) · [Grid.swift](PinchGrid/Grid.swift) |
 | 四指和五指识别、跟手动画和松手收尾 | [Pinch.swift](PinchGrid/Pinch.swift) · [LaunchMotion.swift](PinchGrid/LaunchMotion.swift) |
@@ -71,7 +76,7 @@ bash install.sh --open
 
 ## 构建和验证
 
-在 Apple 芯片 Mac 上安装 Xcode 命令行工具后，从项目根目录执行上表中的命令。两版共用 [Info.plist](PinchGrid/Info.plist) 的版本号和最低系统版本，当前是 1.5.2（12），构建目标 macOS 15.0。脚本编译前选择 `PERSONAL` 或 `PREVIEW`，编译后检查卸载和手动导入是否符合预期，再做本机签名和验证。体验版另外启用强化运行时。
+在 Apple 芯片 Mac 上安装 Xcode 命令行工具后，从项目根目录执行上表中的命令。两版共用 [Info.plist](PinchGrid/Info.plist) 的版本号和最低系统版本，当前版本为 1.6.0（13），构建目标 macOS 15.0。脚本编译前选择 `PERSONAL` 或 `PREVIEW`，编译后检查卸载和手动导入是否符合预期，再做本机签名和验证。体验版另外启用强化运行时。
 
 两版都拒绝覆盖已有文件。再次构建可给一个新的输出路径，例如 `bash build.sh preview build/第二次试用.app`。构建不会自动启动或安装。也可用 `bash PinchGrid/build.sh` 构建个人版，或用 `bash Yinie-Preview/build.sh` 构建体验版。
 

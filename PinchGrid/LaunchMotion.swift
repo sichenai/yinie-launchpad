@@ -1,5 +1,11 @@
 import AppKit
 
+// Reuse the same ease-out for the last part of a pinch, an opening folder
+// and the icon that lifts on launch. Direct manipulation stays linear.
+enum LauncherEasing {
+    static let expand=CAMediaTimingFunction(controlPoints:0.19,0.76,0.26,1)
+}
+
 // An input frame supplies a position, not a request to play a timed animation.
 // Core Animation only interpolates after the fingers have lifted.
 final class LaunchMotion {
@@ -37,7 +43,6 @@ final class LaunchMotion {
         device=id;opening=frame.opening
         reduced=NSWorkspace.shared.accessibilityDisplayShouldReduceMotion
         window.ignoresMouseEvents=true
-        window.contentView?.layoutSubtreeIfNeeded()
         update(frame)
         let timer=Timer(timeInterval:0.5,repeats:true) { [weak self] _ in
             if let self=self,self.device != nil,CACurrentMediaTime()-self.lastFrame>4 {timeout()}
@@ -95,7 +100,7 @@ final class LaunchMotion {
             func animate(_ layer:CALayer,_ key:String,_ start:Any,_ end:Any,_ tag:String) {
                 let animation=CABasicAnimation(keyPath:key)
                 animation.fromValue=start;animation.toValue=end;animation.duration=duration
-                animation.timingFunction=CAMediaTimingFunction(name:.easeOut)
+                animation.timingFunction=LauncherEasing.expand
                 layer.add(animation,forKey:tag)
             }
             animate(bg,"opacity",bg.opacity,bgAlpha,"followOpacity")
@@ -120,6 +125,7 @@ extension Session {
         case .began:
             guard !grid.modal,!grid.dragging,!showingMenu,!motion.busy,
                   frame.opening != win.isVisible else {return}
+            grid.pager?.stop()
             if frame.opening {prepareWindow()}
             motion.begin(device,frame) { [weak self] in self?.cancelMotion() }
             // Do not steal focus from the current app during a preview that might be cancelled.

@@ -10,6 +10,16 @@
 
 如果需要额外核对一份旧导出，可用 `PINCHGRID_REFERENCE_LAYOUT="/旧导出的绝对路径/启动台布局.json" bash tests/check.sh --motion-window`。该模式只读导出，先比较原有顺序和文件夹，再检查重复扫描及原应用能否全部找到。缺失项应留在布局里，不显示在首页、文件夹和搜索中。要严格核对缺失清单，另设 `PINCHGRID_EXPECT_MISSING` 为逗号分隔的应用标识，空字符串表示不应缺少任何应用。不要提交个人布局或私人图标截图。
 
+## 1.6.0 双指翻页
+
+感谢 [STFQ](https://github.com/STFQ) 在 [PR #1](https://github.com/sichenai/yinie-launchpad/pull/1) 的[原始提交](https://github.com/sichenai/yinie-launchpad/commit/1ec35132a14c0df61b0a865725dd894ac2938ad6)。翻页的跟手位移、松手速度和弹簧模型、相邻页复用及图标预渲染来自这次贡献。原作者说明图层复用和预渲染的思路参考了 [Liftoff](https://github.com/firstfu/Liftoff)。
+
+双指横滑或用鼠标拖动空白处。停住多久都可以继续滑或退回来。拖着图标整理时可以用滚轮跨页。菜单的「捏合动画跟随手势」只控制四指和五指捏合。点「平铺查看全部 App」或搜索 `*` 可以临时浏览各个文件夹中的应用，隐藏项仍然隐藏。按 Esc 回到原来的分组。
+
+[PageSwipe.swift](PageSwipe.swift) 区分手势、惯性与滚轮。松手才判断翻页，系统漏发结束事件时用首次惯性事件补一次，失焦或新手势会清理上次状态。[PageSpring.swift](PageSpring.swift) 保留抬手速度。[PageCanvas.swift](PageCanvas.swift) 移动图层，画面未稳定时统一拦截点击和回车。打开文件夹时直接复用当前页图层。[TileBitmaps.swift](TileBitmaps.swift) 在后台绘制图标。
+
+[PagingChecks.swift](tests/PagingChecks.swift) 检查停顿、撤回、回车、拖着图标滚动以及平铺和分组之间的切换。[PagingPerformanceChecks.swift](tests/PagingPerformanceChecks.swift) 模拟大窗口连续翻页和反向接管，只测事件处理时间，不推算显示器帧率。
+
 ## 1.5.2 体验版首次设置捏合
 
 [GestureGuide.swift](GestureGuide.swift) 在网格中提供「开启捏合」和「稍后」。启动时先检查已存在的布局文件和手势偏好，不因版本变化或布局损坏而把老用户当作新用户。连接成功后才保存开启选择。首次连接失败时停止监听，可重试或稍后开启。个人版沿用原来的提示。
@@ -26,7 +36,7 @@
 
 开启手势后，`TrackpadChanges.swift` 通过 IOKit 监听多点触控设备的接入和移除。连续通知合并为一次检查。手势或收尾动画进行中会等到结束。每次设备变化都会重新连接，即使前后数量相同。系统能看到设备但一捏启动台尚未完全连上时，会在短时间内重试。关闭手势或退出应用会取消监听和重试。捏合距离、回弹和张开收起与 1.4.3 相同。
 
-`tests/TrackpadChecks.swift` 在测试进程里少连一块真实设备，再检查自动补连、手势中暂缓、同数量重连和停用后取消。实机验证可用 `ioreg -r -c AppleMultitouchDevice -w0 -l` 分别核对内置和蓝牙设备下的 `IOUserClientCreator`，再实际捏合。测试不需要切换 Mac 的蓝牙开关。
+`tests/TrackpadChecks.swift` 在测试进程里少连一块真实设备，再检查自动补连、手势中暂缓、同数量重连和停用后取消。实机验证可用 `ioreg -r -c AppleMultitouchDevice -w0 -l` 分别核对内置和蓝牙设备下的 `IOUserClientCreator`，再实际捏合。如果归属字段显示为空，先核对 IOKit 原始记录中的进程号，避免把显示不全误判为断连。测试不需要切换 Mac 的蓝牙开关。
 
 ## 1.4.3 快速捏合后轻微张开
 
@@ -71,6 +81,6 @@ tests/SpeedChecks.swift 检查画面失效和恢复、后台扫描与编辑冲�
 
 ## 1.3 跟手动画
 
-Pinch.swift 根据四指到中心的平均距离输出手势开始、移动、结束和松手决定。LaunchMotion.swift 把进度映射到图标层和壁纸层，手指移动时不播放定时动画。只有松手时才按剩余距离收尾。预览期间保留原应用的键盘焦点。设置里的「动画跟随手势」默认开启，关闭时使用一次触发模式。
+Pinch.swift 根据四指到中心的平均距离输出手势开始、移动、结束和松手决定。LaunchMotion.swift 把进度映射到图标层和壁纸层，手指移动时不播放定时动画。只有松手时才按剩余距离收尾。预览期间保留原应用的键盘焦点。设置里的「捏合动画跟随手势」默认开启，关闭时使用一次触发模式。
 
 运行 `bash tests/check.sh --motion-window` 可验证暂停、反向、松手、透明度、缩放和实际窗口的打开与取消。请在未锁屏的机器上测试。跟手检查假定已使用默认的跟随模式。

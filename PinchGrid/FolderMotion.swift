@@ -42,7 +42,7 @@ final class FolderMotion {
         self.overlay=nil;sheet=nil;homeLayer=nil;shade=nil;live=nil;displayed=nil
     }
 
-    func run(in grid:Grid,source:CGRect,home:NSImage?,picture:FolderPicture,opening:Bool) {
+    func run(in grid:Grid,source:CGRect,home:NSImage?,backdrop:CALayer?,picture:FolderPicture,opening:Bool) {
         guard let parent=grid.superview,let host=parent.layer,let gridLayer=grid.layer else {cancel();return}
         let homeCG=home?.cgImage(forProposedRect:nil,context:nil,hints:nil)
         view=grid
@@ -82,6 +82,9 @@ final class FolderMotion {
         }
         stack.frame=host.bounds;stack.masksToBounds=true;stack.zPosition=10
         base.frame=stack.bounds;base.contents=homeCG
+        if let backdrop=backdrop, backdrop.bounds.size==base.bounds.size {
+            base.addSublayer(backdrop)
+        }
         veil.frame=stack.bounds;veil.backgroundColor=NSColor.black.withAlphaComponent(0.333).cgColor
         panel.bounds=CGRect(origin:.zero,size:target.size)
         panel.position=end;panel.contents=picture.image
@@ -97,7 +100,7 @@ final class FolderMotion {
             a.fromValue=from;a.toValue=to;a.duration=time;a.timingFunction=curve
             layer.add(a,forKey:path)
         }
-        let zoom=opening ? CAMediaTimingFunction(controlPoints:0.18,0.82,0.21,1)
+        let zoom=opening ? LauncherEasing.expand
                          : CAMediaTimingFunction(controlPoints:0.28,0,0.28,1)
         let fade=CAMediaTimingFunction(name:.easeInEaseOut)
         animate(panel,"position",NSValue(point:start),NSValue(point:end),zoom)

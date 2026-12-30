@@ -7,7 +7,7 @@ private func box(_ rect:NSRect,_ radius:CGFloat,_ fill:NSColor,_ edge: NSColor?=
 }
 private func white(_ a:CGFloat)->NSColor {.white.withAlphaComponent(a)}
 private func black(_ a:CGFloat)->NSColor {.black.withAlphaComponent(a)}
-private func label(_ title:String,_ rect:NSRect,_ size:CGFloat,_ color:NSColor = .white) {
+func label(_ title:String,_ rect:NSRect,_ size:CGFloat,_ color:NSColor = .white) {
     let style=NSMutableParagraphStyle()
     style.alignment = .center;style.lineBreakMode = .byTruncatingTail
     let shadow=NSShadow();shadow.shadowBlurRadius=3;shadow.shadowColor=black(0.68);shadow.shadowOffset=NSSize(width:0,height:-1)
@@ -23,6 +23,10 @@ final class LauncherWindow:NSWindow {
             case .keyDown,.leftMouseDown,.leftMouseUp,.rightMouseDown,.rightMouseUp,.scrollWheel: return
             default:break
             }
+        }
+        if e.type == .scrollWheel, let grid=grid,grid.pager != nil {
+            grid.scrollWheel(with:e)
+            return
         }
         if e.type == .keyDown,let grid=grid,grid.handle(e) {return}
         super.sendEvent(e)
@@ -61,6 +65,7 @@ final class Grid:NSView,NSSearchFieldDelegate {
         guide = next
         if let next { addSubview(next) }
         positionSearch()
+        pager?.sync()
         needsDisplay = true
     }
     #endif
@@ -80,9 +85,22 @@ final class Grid:NSView,NSSearchFieldDelegate {
     var page=0, homePage=0, focusIndex = -1
     private let pressShade=CALayer()
     var active:Tile?, start=NSPoint.zero, pointer=NSPoint.zero, dragging=false
-    var scrollSum:CGFloat=0, scrollTime=0.0, switched=false
+    private(set) var pager:PageCanvas?
+    private var folderBackdrop:CALayer?
+    private var backgroundPress=false
+    private var swipingBackground=false
+    private var dragWheel=DragPageWheel()
+    func enablePaging() {
+        guard pager == nil else {return}
+        let view=PageCanvas(frame:bounds)
+        addSubview(view,positioned:.below,relativeTo:search)
+        pager=view
+        view.sync()
+        needsDisplay=true
+    }
     var edgeTimer:Timer?,edgeDir=0
     var toast="",toastSerial=0
+    private var noticeFrame:NSRect { NSRect(x:bounds.midX-190,y:bounds.maxY-77,width:380,height:38) }
     var results:[Tile]?
     var modal=false
     var tiles:[Tile] {
@@ -144,37 +162,57 @@ final class Grid:NSView,NSSearchFieldDelegate {
         addSubview(search);positionSearch()
     }
     required init?(coder:NSCoder) {fatalError()}
-    func positionSearch(){
-        search.frame=NSRect(x:bounds.midX-125,y:max(notch+5,14,min(24,bounds.height*0.017)),width:250,height:26)
-        search.isHidden=folder != nil
+    private func alignSearch() {
+        let target=NSRect(x:bounds.midX-125,y:max(notch+5,14,min(24,bounds.height*0.017)),width:250,height:26)
+        if search.frame != target {search.frame=target}
         #if PREVIEW
         if let guide {
             let width = min(550, bounds.width - 32)
-            guide.isHidden = folder != nil
-            guide.frame = NSRect(x: bounds.midX-width/2, y: search.frame.maxY+9,
-                                 width: width, height: GestureGuide.height(for: width))
+            let frame = NSRect(x: bounds.midX-width/2, y: search.frame.maxY+9,
+                               width: width, height: GestureGuide.height(for: width))
+            if guide.frame != frame { guide.frame = frame }
         }
         #endif
     }
-    override func layout(){super.layout();positionSearch()}
+    func positionSearch() {
+        alignSearch()
+        let hidden=folder != nil
+        if search.isHidden != hidden {search.isHidden=hidden}
+        #if PREVIEW
+        if let guide, guide.isHidden != hidden { guide.isHidden = hidden }
+        #endif
+    }
+    // Never change the field editor or rebuild the rail from inside layout().
+    override func resizeSubviews(withOldSize oldSize:NSSize) {
+        super.resizeSubviews(withOldSize:oldSize)
+        alignSearch()
+        pager?.requestResize()
+    }
+    override func viewDidChangeBackingProperties() {
+        super.viewDidChangeBackingProperties()
+        pager?.requestResize()
+    }
     func reset() {
         folderMotion.cancel()
         cancelDrag()
         folder=nil;page=0;homePage=0;results=nil;search.stringValue="";focusIndex = -1;toast=""
-        positionSearch();needsDisplay=true;window?.makeFirstResponder(search)
+        folderBackdrop=nil
+        positionSearch();pager?.sync();needsDisplay=true;window?.makeFirstResponder(search)
     }
     func notice(_ s:String) {
-        toast=s;toastSerial+=1;let key=toastSerial;needsDisplay=true
+        toast=s;pager?.showNotice(!s.isEmpty);toastSerial+=1;let key=toastSerial;needsDisplay=true
         DispatchQueue.main.asyncAfter(deadline:.now()+2.6){[weak self] in
-            if let self=self,self.toastSerial==key {self.toast="";self.needsDisplay=true}
+            if let self=self,self.toastSerial==key {self.toast="";self.pager?.showNotice(false);self.needsDisplay=true}
         }
     }
     func controlTextDidChange(_ obj:Notification) {filter()}
     func filter() {
         folderMotion.cancel()
         let q=search.stringValue.trimmingCharacters(in:.whitespacesAndNewlines)
-        results=q.isEmpty ? nil : lib.matches(q)
-        page=0;focusIndex=(results?.isEmpty==false) ? 0 : -1;needsDisplay=true
+        // A temporary flat view reuses search navigation. No layout edits.
+        if q=="*" || q=="＊" {results=lib.visibleApps}
+        else {results=q.isEmpty ? nil : lib.matches(q)}
+        page=0;focusIndex=(results?.isEmpty==false) ? 0 : -1;pager?.sync();needsDisplay=true
     }
     func calendarIcon(_ rect:NSRect,_ opacity:CGFloat) {
         let r=rect.insetBy(dx:rect.width*0.094,dy:rect.height*0.094)
@@ -254,14 +292,22 @@ final class Grid:NSView,NSSearchFieldDelegate {
         return folders.picture(for:key,grid:self)
     }
     override func draw(_ dirty:NSRect) {
-        if folder==nil && results==nil && focusIndex<0 && !dragging,let img=homePageImage() {
+        if let pager=pager,!pager.isHidden,!dragging {
+            // Only stationary elements belong in the view backing store.
+            if let group=lib.layout.group(folder) {
+                black(0.333).setFill();bounds.fill()
+                box(panel,32,white(0.13),white(0.24));label(group.title,titleBox,25)
+            } else {
+                drawSettings()
+            }
+        } else if folder==nil && results==nil && focusIndex<0 && !dragging,let img=homePageImage() {
             img.draw(in:bounds,from:.zero,operation:.sourceOver,fraction:1,respectFlipped:true,hints:[.interpolation:NSImageInterpolation.none.rawValue])
         } else if folder != nil && focusIndex<0 && !dragging,let image=currentFolderImage() {
             black(0.333).setFill();bounds.fill()
             image.draw()
         } else {drawContents()}
         if !toast.isEmpty {
-            let r=NSRect(x:bounds.midX-190,y:bounds.maxY-77,width:380,height:38)
+            let r=noticeFrame
             box(r,19,black(0.7));label(toast,r.insetBy(dx:10,dy:9),14)
         }
     }
@@ -281,13 +327,16 @@ final class Grid:NSView,NSSearchFieldDelegate {
             }
         }
     }
+    private func drawSettings() {
+        box(gear.insetBy(dx:2,dy:2),13,white(0.10),white(0.23))
+        for x in [-6,0,6] { box(NSRect(x:gear.midX+CGFloat(x)-1.5,y:gear.midY-1.5,width:3,height:3),1.5,white(0.86)) }
+    }
     private func drawContents() {
         if folder != nil {black(0.333).setFill();bounds.fill()}
         if let group=lib.layout.group(folder) {
             box(panel,32,white(0.13),white(0.24));label(group.title,titleBox,25)
         } else {
-            box(gear.insetBy(dx:2,dy:2),13,white(0.10),white(0.23))
-            for x in [-6,0,6] { box(NSRect(x:gear.midX+CGFloat(x)-1.5,y:gear.midY-1.5,width:3,height:3),1.5,white(0.86)) }
+            drawSettings()
         }
         let shown=slice
         if shown.isEmpty {label(results==nil && !lib.visibleHiddenApps.isEmpty ? "应用已隐藏，可在「⋯」中恢复" : "没有找到应用",NSRect(x:0,y:bounds.midY-15,width:bounds.width,height:32),19,white(0.82))}
@@ -315,21 +364,24 @@ final class Grid:NSView,NSSearchFieldDelegate {
         let target=min(pages-1,max(0,page+by))
         if target != page {
             folderMotion.cancel()
-            page=target;focusIndex = -1;needsDisplay=true
-            if !dragging && !NSWorkspace.shared.accessibilityDisplayShouldReduceMotion {
-                let effect=CATransition();effect.type = .push;effect.subtype=by>0 ? .fromRight:.fromLeft;effect.duration=0.16
-                layer?.add(effect,forKey:"turn")
+            if let pager=pager,!pager.isHidden,!dragging {
+                pager.jump(to:target)
+            } else {
+                page=target;focusIndex = -1;needsDisplay=true
             }
         }
     }
     override func scrollWheel(with e:NSEvent) {
-        if e.momentumPhase != [] {return}
-        if e.phase.contains(.began) || e.timestamp-scrollTime>0.24 {switched=false;scrollSum=0}
-        scrollTime=e.timestamp
-        guard !switched else {return}
-        let dx=e.scrollingDeltaX,dy=e.scrollingDeltaY
-        scrollSum += abs(dx)>abs(dy) ? dx:dy
-        if abs(scrollSum) >= (e.hasPreciseScrollingDeltas ? 26:1) {turn(scrollSum<0 ? 1:-1);switched=true}
+        guard (window as? LauncherWindow)?.launching != true, !modal, !backgroundPress else {return}
+        if dragging {
+            if let step=dragWheel.step(e) {
+                turn(step)
+                // A wheel turn and an edge dwell must not fire together.
+                edgeTimer?.fireDate=Date(timeIntervalSinceNow:0.58)
+            }
+            return
+        }
+        pager?.scroll(e)
     }
     func showFolder(_ id:String) {
         guard folder==nil,results==nil,let i=lib.visibleTiles.firstIndex(where:{$0.id==id && $0.isGroup}) else {return}
@@ -339,10 +391,12 @@ final class Grid:NSView,NSSearchFieldDelegate {
         focusIndex = -1
         homePage=page
         // Never rebuild a whole home page on the critical path of a folder click.
-        let home=homePageImage(renderIfNeeded:false)
-        folder=id;page=0;window?.makeFirstResponder(nil);positionSearch();needsDisplay=true
+        pager?.stop()
+        folderBackdrop=window?.isVisible == true ? pager?.takeHomePage():nil
+        let home=folderBackdrop==nil ? homePageImage(renderIfNeeded:false):nil
+        folder=id;page=0;window?.makeFirstResponder(nil);positionSearch();pager?.sync();needsDisplay=true
         if window?.isVisible==true,let picture=folders.openingPicture(for:folderPage(group,0),grid:self) {
-            folderMotion.run(in:self,source:source,home:home,picture:picture,opening:true)
+            folderMotion.run(in:self,source:source,home:home,backdrop:folderBackdrop,picture:picture,opening:true)
         }
     }
     func closeFolder(animated:Bool=true){
@@ -351,9 +405,11 @@ final class Grid:NSView,NSSearchFieldDelegate {
         folder=nil
         let current=lib.visibleTiles.firstIndex(where:{$0.id==id})
         page=current.map{$0/capacity} ?? min(homePage,pages-1)
-        focusIndex = -1;positionSearch();window?.makeFirstResponder(search);needsDisplay=true
+        focusIndex = -1;positionSearch();pager?.sync();window?.makeFirstResponder(search);needsDisplay=true
+        defer {folderBackdrop=nil}
         if let picture=picture,let i=current {
-            folderMotion.run(in:self,source:frameAt(i%capacity),home:homePageImage(renderIfNeeded:false),picture:picture,opening:false)
+            let home=folderBackdrop==nil ? homePageImage(renderIfNeeded:false):nil
+            folderMotion.run(in:self,source:frameAt(i%capacity),home:home,backdrop:folderBackdrop,picture:picture,opening:false)
         } else {folderMotion.cancel()}
     }
     func reconcileInventory() {
@@ -361,7 +417,7 @@ final class Grid:NSView,NSSearchFieldDelegate {
         if active != nil {cancelDrag()}
         if folder != nil && tiles.isEmpty {closeFolder(animated:false)}
         if results != nil {filter()}
-        page=min(page,pages-1);focusIndex = -1;needsDisplay=true
+        page=min(page,pages-1);focusIndex = -1;folderBackdrop=nil;pager?.sync();needsDisplay=true
         folders.prepare(in:self)
     }
     func open(_ t:Tile) {
@@ -387,6 +443,8 @@ final class Grid:NSView,NSSearchFieldDelegate {
         #endif
         if e.modifierFlags.contains(.command) {
             switch e.charactersIgnoringModifiers {
+            case _ where e.keyCode==123 && results==nil:turn(-1);return true
+            case _ where e.keyCode==124 && results==nil:turn(1);return true
             case "z" where results==nil: undoEdit();return true
             case "w":dismiss?();return true
             case "q":NSApp.terminate(nil);return true
@@ -399,6 +457,7 @@ final class Grid:NSView,NSSearchFieldDelegate {
         switch e.keyCode {
         case 53:back();return true
         case 36,76:
+            guard !dragging, !backgroundPress, pager?.acceptTap() != false else {return true}
             if !slice.isEmpty {open(slice[min(slice.count-1,max(0,focusIndex))])}
             return true
         case 121:turn(1);return true
@@ -410,23 +469,31 @@ final class Grid:NSView,NSSearchFieldDelegate {
             else if focusIndex+jump>=slice.count && page<pages-1 {turn(1);focusIndex=0}
             else if focusIndex+jump<0 && page>0 {turn(-1);focusIndex=slice.count-1}
             else {focusIndex=max(0,min(slice.count-1,focusIndex+jump))}
-            needsDisplay=true;return true
+            pager?.highlight();needsDisplay=true;return true
         default:
             if folder != nil,let text=e.characters,!text.isEmpty,text.unicodeScalars.allSatisfy({!CharacterSet.controlCharacters.contains($0)}) {closeFolder()}
             return false
         }
     }
+    private func allowPointerDown() -> Bool {
+        // A fresh press can abandon a swipe whose end event was lost.
+        // Always consume that first press without activating a moving tile.
+        if pager?.tracking == true {pager?.stop();return false}
+        return pager?.acceptTap() != false
+    }
     override func mouseDown(with e:NSEvent) {
+        guard allowPointerDown() else {return}
         start=convert(e.locationInWindow,from:nil);pointer=start
         if folder==nil && gear.contains(start) {settings?(e);return}
-        if pages>1,let n=(0..<pages).first(where:{dot($0).insetBy(dx:-5,dy:-7).contains(start)}) {turn(n-page);return}
+        if !toast.isEmpty && noticeFrame.contains(start) {return}
+        if toast.isEmpty,pages>1,let n=(0..<pages).first(where:{dot($0).insetBy(dx:-5,dy:-7).contains(start)}) {turn(n-page);return}
         if folderMotion.running && folder != nil && !panel.contains(start) {back();return}
         folderMotion.cancel()
         if let key=folder,titleBox.contains(start) {rename(key);return}
         if let i=hit(start) {
             active=slice[i]
             // A press should not invalidate an entire page of already rendered icons.
-            if focusIndex >= 0 {focusIndex = -1;needsDisplay=true}
+            if focusIndex >= 0 {focusIndex = -1;pager?.highlight();needsDisplay=true}
             if active?.isGroup==false,let host=superview {
                 let frame=frameAt(i).insetBy(dx:side*0.094,dy:side*0.094)
                 CATransaction.begin();CATransaction.setDisableActions(true)
@@ -438,12 +505,25 @@ final class Grid:NSView,NSSearchFieldDelegate {
                 host.layer?.addSublayer(pressShade)
                 CATransaction.commit()
             }
+        } else if pager?.isHidden==false && pages>1 && (folder==nil || panel.contains(start)) {
+            backgroundPress=true
         } else if folder==nil || !panel.contains(start) {back()}
     }
     override func mouseDragged(with e:NSEvent) {
+        if backgroundPress {
+            let next=convert(e.locationInWindow,from:nil)
+            if !swipingBackground && abs(next.x-start.x)<5 {return}
+            pager?.handle(dx:next.x-pointer.x,dy:0,time:e.timestamp,
+                          phase:swipingBackground ? .changed:.began,momentum:[],precise:true)
+            pointer=next;swipingBackground=true
+            return
+        }
         guard active != nil,results==nil else {return}
         pointer=convert(e.locationInWindow,from:nil)
-        if hypot(pointer.x-start.x,pointer.y-start.y)>6 {dragging=true;pressShade.removeFromSuperlayer()}
+        if !dragging && hypot(pointer.x-start.x,pointer.y-start.y)>6 {
+            dragging=true;dragWheel=DragPageWheel()
+            pager?.stop();pager?.isHidden=true;pressShade.removeFromSuperlayer()
+        }
         let dir=pointer.x<34 ? -1 : (pointer.x>bounds.width-34 ? 1 : 0)
         if dir != edgeDir {
             edgeTimer?.invalidate();edgeDir=dir
@@ -461,10 +541,19 @@ final class Grid:NSView,NSSearchFieldDelegate {
     }
     func cancelDrag() {
         pressShade.removeFromSuperlayer()
-        if dragging {needsDisplay=true}
-        active=nil;dragging=false;edgeTimer?.invalidate();edgeTimer=nil;edgeDir=0
+        if backgroundPress {backgroundPress=false;swipingBackground=false;pager?.stop()}
+        if dragging {dragging=false;pager?.sync();needsDisplay=true}
+        active=nil;edgeTimer?.invalidate();edgeTimer=nil;edgeDir=0
     }
     override func mouseUp(with e:NSEvent) {
+        if backgroundPress {
+            backgroundPress=false
+            if swipingBackground {
+                swipingBackground=false
+                pager?.handle(dx:0,dy:0,time:e.timestamp,phase:.ended,momentum:[],precise:true)
+            } else if folder==nil {back()}
+            return
+        }
         guard let t=active else {return}
         pressShade.removeFromSuperlayer()
         defer {cancelDrag()}
@@ -488,7 +577,7 @@ final class Grid:NSView,NSSearchFieldDelegate {
         folderMotion.cancel()
         if folder != nil && tiles.isEmpty {closeFolder(animated:false)}
         if results != nil {filter()}
-        page=min(page,pages-1);focusIndex = -1;lib.save();needsDisplay=true;folders.prepare(in:self)
+        page=min(page,pages-1);focusIndex = -1;folderBackdrop=nil;lib.save();pager?.sync();needsDisplay=true;folders.prepare(in:self)
         if lib.writeError != nil {notice("布局保存失败，请从菜单导出备份")}
     }
     func undoEdit(){
@@ -508,6 +597,7 @@ final class Grid:NSView,NSSearchFieldDelegate {
         if !name.isEmpty {change { l in if let i=l.tiles.firstIndex(where:{$0.id==key}) {l.tiles[i].title=name} }}
     }
     override func rightMouseDown(with e:NSEvent) {
+        guard allowPointerDown() else {return}
         folderMotion.cancel()
         let p=convert(e.locationInWindow,from:nil)
         guard let i=hit(p) else {settings?(e);return}

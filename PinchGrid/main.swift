@@ -77,6 +77,7 @@ final class Session:NSObject,NSApplicationDelegate,NSWindowDelegate {
         #if PREVIEW
         offerPinchIfNeeded(hadLayout:hadLayout)
         #endif
+        grid.enablePaging()
         show()
         #if PERSONAL
         if existing==nil {grid.notice(Edition.firstRun)}
@@ -166,7 +167,7 @@ final class Session:NSObject,NSApplicationDelegate,NSWindowDelegate {
     }
     func hide(){
         appLaunch.cancel()
-        grid.folderMotion.cancel();grid.cancelDrag();win.orderOut(nil);motion.reset()
+        grid.pager?.stop();grid.folderMotion.cancel();grid.cancelDrag();win.orderOut(nil);motion.reset()
         if NSApp.isActive {
             if let last=priorApp,!last.isTerminated { NSApp.yieldActivation(to:last);_=last.activate(options:[]) }
             else {NSApp.deactivate()}
@@ -176,7 +177,7 @@ final class Session:NSObject,NSApplicationDelegate,NSWindowDelegate {
     func windowDidResignKey(_ notification:Notification) {
         DispatchQueue.main.async { [weak self] in
             guard let self=self,self.win.isVisible,!self.win.isKeyWindow,!self.showingMenu,!self.grid.modal,!self.motion.busy,!self.appLaunch.running else {return}
-            self.grid.cancelDrag()
+            self.grid.pager?.stop();self.grid.cancelDrag()
             self.win.orderOut(nil)
         }
     }
@@ -191,10 +192,11 @@ final class Session:NSObject,NSApplicationDelegate,NSWindowDelegate {
         let header=menu.addItem(withTitle:Edition.title+(hotKey==nil ? "":"    ⌃⌥ 空格"),action:nil,keyEquivalent:"");header.isEnabled=false
         let check=add(gesture && !Touch.shared.active ? "四指或五指捏合 · 未连接，点按重试":"四指或五指捏合打开，张开收起",#selector(toggleGesture))
         check.state=Touch.shared.active ? .on:.off
-        let tracking=add("动画跟随手势",#selector(toggleTracking))
+        let tracking=add("捏合动画跟随手势",#selector(toggleTracking))
         tracking.state=followsFingers ? .on:.off
         if gesture && !Touch.shared.active {_=add("停用手势",#selector(disableGesture))}
         menu.addItem(.separator())
+        _=add("平铺查看全部 App",#selector(browseApps))
         _=add("撤销上次整理    ⌘Z",#selector(undoLayout))
         let hidden=lib.visibleHiddenApps.sorted{$0.title.localizedStandardCompare($1.title) == .orderedAscending}
         let restore=menu.addItem(withTitle:"恢复隐藏的 App（\(hidden.count)）",action:nil,keyEquivalent:"")
@@ -295,8 +297,15 @@ final class Session:NSObject,NSApplicationDelegate,NSWindowDelegate {
         let alert=NSAlert();alert.messageText=title;alert.informativeText=body
         alert.window.level = .popUpMenu;alert.addButton(withTitle:"知道了");alert.runModal()
     }
+    @objc func browseApps(){
+        if !win.isVisible {show()}
+        grid.closeFolder(animated:false)
+        grid.search.stringValue="*"
+        grid.filter()
+        grid.search.selectText(nil)
+    }
     @objc func help(){
-        message(Edition.title,"点菜单栏九宫格或按 Control + Option + 空格打开。右键九宫格可随时设置四指或五指手势。捏合时图标跟着手指移动，反向退回后松手即可取消。关闭「动画跟随手势」可直接开关。\n\n直接输入名称或拼音搜索，回车打开。横滑翻页。图标拖到另一图标中心建文件夹，拖到边缘调整顺序。点文件夹标题改名，拖出面板移回主屏幕。⌘Z 撤销。\n\n\(Edition.managementHelp)\n\n按 Esc 返回，⌘Q 退出。所有布局仅保存在本机。")
+        message(Edition.title,"点菜单栏九宫格或按 Control + Option + 空格打开。右键九宫格可设置四指或五指捏合。反向退回后松手即可取消。关闭「捏合动画跟随手势」可直接开关。\n\n双指横滑或拖动空白处翻页，松手前可以滑回来。搜索框输入 * 可平铺查看全部 App，按 Esc 恢复分组。\n\n输入名称或拼音搜索，回车打开。拖到另一图标中心建文件夹，拖到边缘调整顺序。按住图标可用滚轮跨页。点文件夹标题改名，拖出面板移回主屏幕。⌘Z 撤销。\n\n\(Edition.managementHelp)\n\n按 Esc 返回，⌘Q 退出。所有布局仅保存在本机。")
     }
     @objc func restoreApp(_ item:NSMenuItem){
         guard let key=item.representedObject as? String else {return}

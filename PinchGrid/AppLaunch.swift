@@ -54,7 +54,7 @@ final class AppLaunch {
         guard let host=motion.window.contentView,let fg=motion.stage.layer,
               let bg=motion.backdrop.layer else {completion();return}
         grid.folderMotion.cancel()
-        grid.layer?.removeAnimation(forKey:"turn")
+        grid.pager?.stop()
         window=motion.window;window?.launching=true
         stage=fg;background=bg
         running=true;serial &+= 1
@@ -89,14 +89,14 @@ final class AppLaunch {
             zoom.fromValue=NSValue(caTransform3D:CATransform3DIdentity)
             fg.transform=CATransform3DMakeAffineTransform(CGAffineTransform(a:scale,b:0,c:0,d:scale,tx:tx,ty:ty))
             zoom.toValue=NSValue(caTransform3D:fg.transform)
-            zoom.timingFunction=CAMediaTimingFunction(controlPoints:0.2,0.7,0.28,1)
+            zoom.timingFunction=LauncherEasing.expand
             zoom.duration=duration
             fg.add(zoom,forKey:"exitZoom")
             if let lifted=lift(tile,in:grid,at:frame,host:host) {
                 icon=lifted
                 let grow=CABasicAnimation(keyPath:"transform.scale")
                 grow.fromValue=1;grow.toValue=1.36;grow.duration=duration
-                grow.timingFunction=CAMediaTimingFunction(controlPoints:0.19,0.73,0.25,1)
+                grow.timingFunction=LauncherEasing.expand
                 lifted.add(grow,forKey:"lift")
                 fade(lifted,0.98,0.32)
             }

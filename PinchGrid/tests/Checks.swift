@@ -83,6 +83,9 @@ func runChecks(_ screen:NSScreen) {
     require(simulate(0.09,0.12)==1 && simulate(0.2,0.18)==0,"single pinch")
     require(simulate(0,0.21,0,0)==0 && simulate(0.07,0.24)==0 && simulate(0.19,0.33)==(-1),"spread")
     require(simulate(0.2,0.8,0,3)==0 && simulate(0.03,0.92,0,3)==0,"ignore three fingers")
+    checkPaging(require)
+    checkPageLayers(lib,require)
+    checkPagingPerformance(lib,require)
     checkTrackpadChanges(require)
     session.setup(screen);let g=session.grid!
     checkContact(session,require)
@@ -134,7 +137,12 @@ func runChecks(_ screen:NSScreen) {
     require((try? Layout.read(storeFile))==seed,"undo and persist")
     checkSpeed(lib,g,require)
     checkFolderCache(session,require)
+    // Snapshot comparisons above cover the bitmap fallback. Window tests
+    // below use the same live layer hierarchy as the shipping application.
+    g.enablePaging()
+    require(g.pager?.isHidden==false,"window checks use interactive paging")
     let reboundFrames=checkMotion(session,require)
+    checkLivePaging(session,require)
     checkFolderTransitions(session,require)
     checkAppLaunchMotion(session,require)
     checkRealOpen(session,require)

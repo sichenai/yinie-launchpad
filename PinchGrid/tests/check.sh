@@ -56,5 +56,6 @@ codesign --force -s - "$app"
 (cd "$work" && "$app/Contents/MacOS/$app_name" --check "$@")
 if [[ $variant_flag == PREVIEW && -n "${YINIE_PREVIEW_EXPORT:-}" ]]; then
     mkdir "$YINIE_PREVIEW_EXPORT"
+    cp "$work/first-run.png" "$work/retry.png" "$work/enabled.png" "$YINIE_PREVIEW_EXPORT/"
     cp "$work/grid.png" "$work/result.png" "$work/receipt.txt" "$YINIE_PREVIEW_EXPORT/"
 fi

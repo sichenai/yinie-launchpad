@@ -46,9 +46,11 @@ final class Session:NSObject,NSApplicationDelegate,NSWindowDelegate {
             print("应用标识与编译版本不匹配，已停止启动。")
             exit(2)
         }
+        // A damaged file still belongs to an existing user. Capture this before lib.save().
+        let hadLayout=Foundation.FileManager.default.fileExists(atPath:storeFile.path)
         let existing=try? Layout.read(storeFile)
         lib=Library(Edition.initialLayout(existing))
-        if existing==nil && Foundation.FileManager.default.fileExists(atPath:storeFile.path) {
+        if existing==nil && hadLayout {
             let dest=storeDir.appendingPathComponent("layout-recovery-\(UUID().uuidString).json")
             do {try Foundation.FileManager.default.copyItem(at:storeFile,to:dest)}
             catch { NSApp.presentError(error);NSApp.terminate(nil);return }
@@ -72,8 +74,13 @@ final class Session:NSObject,NSApplicationDelegate,NSWindowDelegate {
         Touch.shared.gestureInProgress={ [weak self] in self?.motion.busy==true }
         NSWorkspace.shared.notificationCenter.addObserver(self,selector:#selector(wake),name:NSWorkspace.didWakeNotification,object:nil)
         appChanges.start { [weak self] in self?.rescan() }
+        #if PREVIEW
+        offerPinchIfNeeded(hadLayout:hadLayout)
+        #endif
         show()
+        #if PERSONAL
         if existing==nil {grid.notice(Edition.firstRun)}
+        #endif
         if result != noErr {grid.notice("快捷键被占用，可点菜单栏九宫格打开")}
         if gesture && !Touch.shared.start() {grid.notice("触控板未连接，请在设置中重试")}
         if let err=lib.writeError {grid.notice("保存失败 · "+err)}
@@ -139,6 +146,10 @@ final class Session:NSObject,NSApplicationDelegate,NSWindowDelegate {
         let screen=NSScreen.screens.first(where:{$0.frame.contains(NSEvent.mouseLocation)}) ?? NSScreen.main!
         if win.frame != screen.frame {win.setFrame(screen.frame,display:false)}
         if screen != lastScreen {grid.wallpaper=blurred(screen);lastScreen=screen}
+        #if PREVIEW
+        // After Esc, a click or a gesture, reopen on the normal grid.
+        if grid.guide?.step == .enabled {grid.setGuide(nil)}
+        #endif
         grid.notch=screen.safeAreaInsets.top
         grid.reset()
         grid.folders.prepare(in:grid)
@@ -241,14 +252,40 @@ final class Session:NSObject,NSApplicationDelegate,NSWindowDelegate {
         else if win.isVisible {grid.notice("已复制斯晨的联系页链接")}
     }
     @objc func toggleTracking(){cancelMotion();followsFingers.toggle()}
-    @objc func disableGesture(){cancelMotion();gesture=false;Touch.shared.stop()}
+    @objc func disableGesture(){
+        cancelMotion();gesture=false;Touch.shared.stop()
+        #if PREVIEW
+        if grid.guide != nil {
+            grid.setGuide(nil)
+            grid.notice("手势已停用，可点菜单栏九宫格打开")
+        }
+        #endif
+    }
+    func startGesture() -> Bool {
+        guard Touch.shared.start() else {
+            if !gesture {Touch.shared.stop()}
+            return false
+        }
+        gesture=true
+        return true
+    }
     @objc func toggleGesture(){
         if Touch.shared.active {disableGesture();return}
-        if Touch.shared.start() {
-            gesture=true
+        #if PREVIEW
+        if !gesture && win.isVisible && grid.folder==nil {
+            if grid.guide==nil {grid.setGuide(GestureGuide(session:self))}
+            enableFromGuide()
+            return
+        }
+        if grid.guide != nil {grid.setGuide(nil)}
+        #endif
+        if startGesture() {
+            #if PREVIEW
+            message("捏合已开启","用四指或五指捏合打开，张开收起。如果同时触发系统手势，右键点菜单栏九宫格，取消勾选捏合即可。")
+            #else
             message("四指或五指手势已开启","用四指或五指捏合打开，张开收起。\n\n请到「系统设置 → 触控板 → 更多手势」关掉系统的「启动台」或「App」手势，避免同时弹出。若张开时桌面也出现，可关闭「显示桌面」。一捏启动台不会替你改系统设置。")
+            #endif
         } else {
-            if !gesture {Touch.shared.stop()}
             message("暂时连不上触控板","连接触控板后再试。也可以用菜单栏九宫格或 ⌃⌥ 空格键打开。")
         }
     }

@@ -51,8 +51,21 @@ final class Grid:NSView,NSSearchFieldDelegate {
         get {backdrop?.image}
         set {backdrop?.image=newValue}
     }
+    #if PREVIEW
+    private(set) var guide: GestureGuide?
+    func setGuide(_ next: GestureGuide?) {
+        if let old = guide, window?.firstResponder === old.primary || window?.firstResponder === old.secondary {
+            window?.makeFirstResponder(search)
+        }
+        guide?.removeFromSuperview()
+        guide = next
+        if let next { addSubview(next) }
+        positionSearch()
+        needsDisplay = true
+    }
+    #endif
     private struct HomeKey:Equatable {
-        let size:NSSize, scale:CGFloat, top:CGFloat, day:Date
+        let size:NSSize, scale:CGFloat, notch:CGFloat, top:CGFloat, day:Date
         let tiles:[Tile], revision:Int, page:Int
     }
     private var homeImage:(key:HomeKey,image:NSImage)?
@@ -88,7 +101,11 @@ final class Grid:NSView,NSSearchFieldDelegate {
             return FolderPage.canvas(in:bounds.size)
         }
         let width = min(w*0.86,h*1.26)
-        return NSRect(x:(w-width)/2+min(w*0.016,40),y:max(h*0.055,notch+38),width:width,height:h*0.919-max(h*0.055,notch+38))
+        var top = max(h*0.055,notch+38)
+        #if PREVIEW
+        if let guide { top = max(top, guide.frame.maxY+4) }
+        #endif
+        return NSRect(x:(w-width)/2+min(w*0.016,40),y:top,width:width,height:h*0.919-top)
     }
     var step:CGFloat {canvas.width/CGFloat(cols)}
     var pitch:CGFloat {canvas.height/CGFloat(rows)}
@@ -130,6 +147,14 @@ final class Grid:NSView,NSSearchFieldDelegate {
     func positionSearch(){
         search.frame=NSRect(x:bounds.midX-125,y:max(notch+5,14,min(24,bounds.height*0.017)),width:250,height:26)
         search.isHidden=folder != nil
+        #if PREVIEW
+        if let guide {
+            let width = min(550, bounds.width - 32)
+            guide.isHidden = folder != nil
+            guide.frame = NSRect(x: bounds.midX-width/2, y: search.frame.maxY+9,
+                                 width: width, height: GestureGuide.height(for: width))
+        }
+        #endif
     }
     override func layout(){super.layout();positionSearch()}
     func reset() {
@@ -209,7 +234,7 @@ final class Grid:NSView,NSSearchFieldDelegate {
         return img
     }
     private func homePageImage(renderIfNeeded:Bool=true) -> NSImage? {
-        let key=HomeKey(size:bounds.size,scale:window?.backingScaleFactor ?? 1,top:notch,
+        let key=HomeKey(size:bounds.size,scale:window?.backingScaleFactor ?? 1,notch:notch,top:canvas.minY,
                         day:Calendar.current.startOfDay(for:Date()),tiles:lib.layout.tiles,revision:lib.iconRevision,page:page)
         if homeImage?.key != key {
             guard renderIfNeeded else {return nil}
@@ -352,6 +377,14 @@ final class Grid:NSView,NSSearchFieldDelegate {
     }
     func handle(_ e:NSEvent)->Bool {
         if modal || (window?.firstResponder as? NSTextView)?.hasMarkedText()==true {return false}
+        #if PREVIEW
+        if !e.modifierFlags.contains(.command), let guide, !guide.isHidden,
+           let button = window?.firstResponder as? NSButton,
+           button === guide.primary || button === guide.secondary {
+            if e.keyCode == 36 || e.keyCode == 76 { button.performClick(nil); return true }
+            if e.keyCode != 53 { return false }
+        }
+        #endif
         if e.modifierFlags.contains(.command) {
             switch e.charactersIgnoringModifiers {
             case "z" where results==nil: undoEdit();return true

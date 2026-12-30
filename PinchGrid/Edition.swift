@@ -22,7 +22,6 @@ enum Edition {
     static let identifier = previewID
     static let directory = "QingqiPreview"
     static let snapshotName = "一捏启动台布局.json"
-    static let firstRun = "点图标打开 App，按 Esc 收起。点「⋯」找回旧布局或设置手势。"
     static let managementHelp = "点「⋯」可尝试读取本机旧启动台布局。你确认导入后，一捏启动台会先备份当前布局。右键可隐藏图标，点「⋯」可恢复。"
     #endif
 

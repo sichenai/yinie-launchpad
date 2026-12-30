@@ -56,6 +56,104 @@ func checkPreview(_ require:(Bool,String)->Void) {
 
     do {
         try capture("grid")
+        // These are the same Grid, Session and buttons used on a real first launch.
+        // The offscreen path renders all three states without opening the trackpad.
+        let defaults = UserDefaults.standard
+        preview.offerPinchIfNeeded(hadLayout: true)
+        require(grid.guide == nil, "existing layout without new preferences skips onboarding")
+        for key in ["enablePinch", "instantGesture"] {
+            for value in [false, true] {
+                defaults.set(value, forKey: key)
+                preview.offerPinchIfNeeded(hadLayout: false)
+                require(grid.guide == nil && defaults.bool(forKey: key) == value,
+                        "keep saved \(key) = \(value) even if layout is missing")
+            }
+            defaults.removeObject(forKey: key)
+        }
+        let original = grid.frameAt(0)
+        preview.offerPinchIfNeeded(hadLayout: false)
+        guard let guide = grid.guide else {require(false,"missing first-launch choice");return}
+        require(guide.step == .offer && !grid.modal && !preview.gesture &&
+                guide.primary.title == "开启捏合" && guide.secondary.title == "稍后",
+                "first launch offers a nonmodal choice with gestures off")
+        try capture("first-run")
+        require(grid.frameAt(0) != original, "first launch reserves room for the guide")
+        for (w,h,top) in [(1280,720,0),(1512,982,32),(512,650,0),(1420,895,0)] {
+            window.setContentSize(NSSize(width:w,height:h))
+            grid.notch=CGFloat(top)
+            grid.positionSearch()
+            window.contentView?.layoutSubtreeIfNeeded()
+            let center = guide.primary.convert(NSPoint(x:guide.primary.bounds.midX,y:guide.primary.bounds.midY),to:window.contentView)
+            let target = window.contentView?.hitTest(center)
+            require(guide.frame.minY > grid.gear.maxY && guide.frame.maxY < grid.frameAt(0).minY &&
+                    grid.bounds.contains(guide.frame) && grid.hit(grid.point(0)) == 0 &&
+                    grid.hit(grid.point(grid.slice.count-1)) == grid.slice.count-1,
+                    "guide clears search, settings and hit targets at \(w) × \(h)")
+            require(target === guide.primary && guide.bounds.contains(guide.secondary.frame),
+                    "visible and clickable controls at \(w) × \(h)")
+        }
+        grid.notice("临时提示")
+        grid.search.stringValue=trigger.title;grid.filter()
+        require(grid.focusIndex==0 && grid.slice==[trigger] && grid.guide === guide,
+                "search and transient notices remain independent of first use")
+        grid.back()
+        grid.folder="example";grid.positionSearch()
+        require(guide.isHidden,"guide hidden in a folder")
+        grid.reset()
+        require(!guide.isHidden && grid.guide === guide,"grid reset keeps the choice")
+        guide.present(.unavailable)
+        try capture("retry")
+        require(guide.primary.title=="重新连接" && guide.secondary.title=="稍后","failed connection offers retry and deferral")
+        guide.secondary.performClick(nil)
+        require(!preview.gesture && grid.guide == nil && grid.frameAt(0)==original &&
+                grid.hit(grid.point(0))==0, "Later restores the normal grid without enabling gestures")
+        grid.reset()
+        preview.offerPinchIfNeeded(hadLayout:true)
+        require(grid.guide == nil && preview.menu.items.contains{$0.action == #selector(Session.toggleGesture)},
+                "Later does not repeat on reopen and the menu remains available")
+        preview.offerPinchIfNeeded(hadLayout:false)
+        guard let again=grid.guide else {require(false,"missing retry fixture");return}
+        again.present(.enabled)
+        try capture("enabled")
+        require(again.primary.title=="收起试试" && again.secondary.title=="停用手势","try and disable actions after connection")
+        again.secondary.performClick(nil)
+        require(grid.guide==nil && !preview.gesture && !Touch.shared.active,"stop without changing system preferences")
+        defaults.removeObject(forKey:"enablePinch")
+        grid.reset()
+        if CommandLine.arguments.contains("--motion-window") {
+            preview.offerPinchIfNeeded(hadLayout:false)
+            let touch=Touch.shared
+            window.orderFrontRegardless()
+            require(window.isVisible && grid.guide?.step == .offer, "first choice in a visible launcher window")
+            touch.testDeviceLimit=0
+            grid.guide?.primary.performClick(nil)
+            require(grid.guide?.step == .unavailable && !preview.gesture && !touch.connections.observing,
+                    "failed first connection stops listening and stays retryable")
+            touch.testDeviceLimit=nil
+            if (TrackpadChanges.deviceCount ?? 0)>0 {
+                grid.guide?.primary.performClick(nil)
+                preview.configureMenu()
+                require(grid.guide?.step == .enabled && preview.gesture && touch.active &&
+                        preview.menu.items.first{$0.action == #selector(Session.toggleGesture)}?.state == .on,
+                        "retry connects to the trackpad, updates the saved choice and settings menu")
+                grid.guide?.primary.performClick(nil)
+                require(grid.guide==nil && preview.gesture && !window.isVisible,"try now dismisses without disabling pinch")
+                preview.toggleGesture()
+                require(!preview.gesture && !touch.active,"menu can disable gestures after first use")
+                window.orderFrontRegardless()
+                preview.toggleGesture()
+                require(grid.guide?.step == .enabled && preview.gesture && touch.active,
+                        "menu can enable pinch later without a blocking dialog")
+                grid.guide?.secondary.performClick(nil)
+                require(grid.guide==nil && !preview.gesture && !touch.active && window.isVisible,
+                        "Stop from the guide disconnects without closing the grid")
+            }
+            window.orderOut(nil)
+            touch.stop()
+            defaults.removeObject(forKey:"enablePinch")
+            grid.setGuide(nil)
+            grid.reset()
+        }
         var imported=base
         imported.move(stock[1].id,to:nil,before:stock[0].id,combine:true)
         let alert=preview.importAlert(imported)
